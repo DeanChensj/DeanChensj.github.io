@@ -11,5 +11,5 @@ layout: default
     {{ content }}
   </div>
 
-  {% include support.html %}
+  {% unless page.hide_support %}{% include support.html %}{% endunless %}
 </article>
