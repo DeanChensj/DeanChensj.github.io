@@ -325,6 +325,30 @@ code {
   grid-column: span 3;
 }
 
+.bento-spotlight {
+  grid-column: span 6;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 28px;
+  align-items: center;
+
+  .card-preview {
+    width: 100%;
+    margin: 0;
+  }
+
+  .spotlight-body {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .card-title {
+    font-size: 1.35rem;
+  }
+}
+
 .card-preview {
   position: relative;
   display: block;
@@ -476,6 +500,10 @@ code {
     height: auto;
     object-fit: contain;
   }
+}
+
+.accent-sky {
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.08) 0%, rgba(17, 24, 39, 0.8) 55%);
 }
 
 .accent-amber {
@@ -1272,6 +1300,16 @@ code {
 }
 
 @media (max-width: 860px) {
+  .bento-spotlight {
+    grid-template-columns: 1fr;
+    gap: 18px;
+
+    .card-preview {
+      width: calc(100% + 12px);
+      margin: -6px -6px 0 -6px;
+    }
+  }
+
   .bento-featured,
   .bento-card {
     grid-column: span 6;

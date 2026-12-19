@@ -13,6 +13,12 @@ layout: null
 
 ## 1. Interactive Web Apps & Builds (`deanchen.me/*`)
 
+- **[Review Hub](https://deanchen.me/review-hub/)**:
+  - Local-first AI PR review and local self-review cockpit (`npx @review-hub/cli`) that turns local Claude Code, Codex, Antigravity, Gemini, OpenCode, and Copilot CLIs into a private review workspace on `127.0.0.1` with SQLite drafts, `Needs Review` / `Waiting` / `Approved` queue triage, syntax-highlighted diffs with `#1/#2` line quoting, before/after Mermaid flow diagrams, dedicated per-PR `Conversation` tab with one-click CLI resume, multi-engine Cross-Check consensus, Delta Verify Fixes, prompt injection isolation, and zero bot spam.
+  - Interactive Browser Demo: https://deanchen.me/review-hub/
+  - npm Package: https://www.npmjs.com/package/@review-hub/cli
+  - Source Code: https://github.com/DeanChensj/review-hub
+
 - **[江山时序 · Jiangshan Historical Atlas of China](https://deanchen.me/jiangshan-map/)**:
   - Interactive historical atlas timeline spanning 2,400+ years of Chinese history (403 BCE Warring States to 2026 CE) across 18 eras and 164 territorial & administrative snapshots (`州/郡/府/道/路/行省`), Yellow River course shifts, 788 ancient-to-modern city genealogies (`点地溯源`), 20 strategic mountain passes, and classical poetry/historical figure trajectories.
   - Dedicated LLM Guide & Deep-Link Protocol: https://deanchen.me/jiangshan-map/llms.txt
