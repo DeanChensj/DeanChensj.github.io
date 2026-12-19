@@ -14,6 +14,7 @@ Outside of work, I enjoy **vibecoding** — spending hours turning random curios
 
 Almost every side project on [`deanchen.me`](/) traces back to an offline obsession:
 
+* **Developer Ergonomics & Calm AI Tooling**: Working on AI agents and reviewing stacked PRs taught me that human attention—not token speed—is the real bottleneck. I built **[Review Hub](/review-hub/)** (`npx @review-hub/cli`) so developers can reuse their local Claude Code, Codex, and Antigravity CLIs as a private GitHub PR and local self-review cockpit with zero bot spam.
 * **History & Geography Nerd ("Closet Liberal Arts Major")**: I love history (especially China's Northern and Southern Dynasties / 南北朝) and human geography — I probably would have majored in the humanities if high-school politics hadn't been so hard to memorize. That obsession led to **[江山时序 · Jiangshan Historical Atlas](/jiangshan-map/)**.
 * **Non-Gamer Building a Game**: I rarely play mainstream video games, yet I couldn't stop building my own event-driven life simulator — **[硅谷人生重开模拟器 · SV Life Reboot](/sv-life-reboot/)**, modeling the real Silicon Valley grind from school selection and H1B lotteries to green cards and FIRE.
 * **Travel & Miles Optimizer**: I face a classic Bay Area paradox — I'm too lazy to drive an hour up to San Francisco for an event, yet I'll happily research multi-stop layovers and snipe business-class award flights to Asia. That hobby inspired **[Credit Card Benefits Tracker](/cc-benefits-tracker/)**.
