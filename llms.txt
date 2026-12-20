@@ -7,6 +7,7 @@ layout: null
 
 - Website: https://deanchen.me/
 - About: https://deanchen.me/about/
+- Travel Map: https://deanchen.me/travel/
 - GitHub: https://github.com/DeanChensj
 - Sitemap: https://deanchen.me/sitemap.xml
 - RSS Feed: https://deanchen.me/feed.xml

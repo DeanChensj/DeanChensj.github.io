@@ -1,0 +1,222 @@
+---
+layout: default
+title: Travel Map
+permalink: /travel/
+excerpt: "Interactive world travel footprint map — 14 countries across 4 continents, pinned cities across China & the US, and linked travel essays."
+---
+
+{% assign countries = site.data.travel.countries %}
+{% assign total_countries = countries.size %}
+{% assign world_pct = total_countries | times: 100.0 | divided_by: 195 | round: 1 %}
+{% assign continent_order = "Asia,North America,South America,Europe,Oceania,Africa" | split: "," %}
+{% assign total_continents = 0 %}
+{% for cont in continent_order %}
+  {% assign has_cont = false %}
+  {% for c in countries %}
+    {% if c.continent == cont %}
+      {% assign has_cont = true %}
+    {% endif %}
+  {% endfor %}
+  {% if has_cont %}
+    {% assign total_continents = total_continents | plus: 1 %}
+  {% endif %}
+{% endfor %}
+
+{% assign total_cities = 0 %}
+{% assign seen_slugs = "|" %}
+{% assign total_essays = 0 %}
+{% for c in countries %}
+  {% if c.post_slug %}
+    {% assign token = "|" | append: c.post_slug | append: "|" %}
+    {% unless seen_slugs contains token %}
+      {% assign seen_slugs = seen_slugs | append: c.post_slug | append: "|" %}
+      {% assign total_essays = total_essays | plus: 1 %}
+    {% endunless %}
+  {% endif %}
+  {% if c.cities %}
+    {% assign total_cities = total_cities | plus: c.cities.size %}
+    {% for city in c.cities %}
+      {% if city.post_slug %}
+        {% assign token = "|" | append: city.post_slug | append: "|" %}
+        {% unless seen_slugs contains token %}
+          {% assign seen_slugs = seen_slugs | append: city.post_slug | append: "|" %}
+          {% assign total_essays = total_essays | plus: 1 %}
+        {% endunless %}
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+{% endfor %}
+
+<section class="travel-hero">
+  <a class="back-link" href="{{ site.baseurl }}/">← Back to Home</a>
+  <span class="section-eyebrow">TRAVEL FOOTPRINTS</span>
+  <h1 class="travel-title">World Travel Map <span class="travel-title-zh">· 行迹地图</span></h1>
+  <p class="travel-subtitle">
+    Places I've lived in, wandered through, and written about — powered by a single YAML file and self-hosted vector geometry.
+  </p>
+
+  <div class="travel-stats-grid" aria-label="Travel statistics">
+    <div class="travel-stat-card accent-sky">
+      <span class="travel-stat-value" id="stat-countries">{{ total_countries }}</span>
+      <span class="travel-stat-label">Countries</span>
+      <span class="travel-stat-sub" id="stat-world-pct">{{ world_pct }}% of 195</span>
+    </div>
+    <div class="travel-stat-card accent-indigo">
+      <span class="travel-stat-value" id="stat-continents">{{ total_continents }}<span class="travel-stat-denom"> / 7</span></span>
+      <span class="travel-stat-label">Continents</span>
+      <span class="travel-stat-sub" id="stat-continents-sub">Asia · Americas · Europe</span>
+    </div>
+    <div class="travel-stat-card accent-amber">
+      <span class="travel-stat-value" id="stat-cities">{{ total_cities }}</span>
+      <span class="travel-stat-label">Pinned Cities</span>
+      <span class="travel-stat-sub" id="stat-cities-sub">CN · US · GB</span>
+    </div>
+    <div class="travel-stat-card accent-emerald">
+      <span class="travel-stat-value" id="stat-essays">{{ total_essays }}</span>
+      <span class="travel-stat-label">Travel Essays</span>
+      <span class="travel-stat-sub">Linked to map pins</span>
+    </div>
+  </div>
+</section>
+
+<section class="travel-map-card" aria-label="Interactive world travel map">
+  <div class="travel-toolbar">
+    <div class="travel-region-pills" role="tablist" aria-label="Region focus presets">
+      <button type="button" class="travel-pill is-active" data-region="world" role="tab" aria-selected="true">World</button>
+      <button type="button" class="travel-pill" data-region="china" role="tab" aria-selected="false">China</button>
+      <button type="button" class="travel-pill" data-region="usa" role="tab" aria-selected="false">USA</button>
+      <button type="button" class="travel-pill" data-region="americas" role="tab" aria-selected="false">Americas</button>
+    </div>
+
+    <div class="travel-toolbar-right">
+      <div class="travel-legend" aria-label="Map legend">
+        <span class="legend-item"><span class="legend-dot legend-lived"></span>Lived</span>
+        <span class="legend-item"><span class="legend-dot legend-visited"></span>Visited</span>
+        <span class="legend-item"><span class="legend-dot legend-city"></span>City</span>
+      </div>
+
+      <div class="travel-zoom-controls" aria-label="Zoom controls">
+        <button type="button" class="travel-zoom-btn" id="travel-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" class="travel-zoom-btn" id="travel-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+        <button type="button" class="travel-zoom-btn travel-zoom-reset" id="travel-zoom-reset" aria-label="Reset view" title="Reset view">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="travel-map-stage" class="travel-map-stage" data-world-url="{{ '/assets/data/world-110m.json' | prepend: site.baseurl }}">
+    <div class="travel-map-loading" id="travel-map-loading">
+      <span class="loading-pulse"></span>
+      <span>Loading world atlas…</span>
+    </div>
+    <div id="travel-tooltip" class="travel-tooltip" role="tooltip" aria-live="polite" hidden></div>
+  </div>
+
+  <div class="travel-map-hint">
+    <span>Pinch or ⌘/Ctrl+scroll to zoom · Click a country to focus · Click glowing pins to read essays</span>
+  </div>
+</section>
+
+<section class="travel-directory" aria-label="Visited countries and cities directory">
+  <div class="section-header">
+    <div>
+      <span class="section-eyebrow">FOOTPRINT DIRECTORY</span>
+      <h2 class="section-title">Places by Continent</h2>
+    </div>
+    <p class="section-desc">Hover to highlight on the map · Click a country or city to zoom in</p>
+  </div>
+
+  {% for cont_name in continent_order %}
+    {% assign cont_zh = "" %}
+    {% assign cont_count = 0 %}
+    {% for c in countries %}
+      {% if c.continent == cont_name %}
+        {% assign cont_zh = c.continent_zh %}
+        {% assign cont_count = cont_count | plus: 1 %}
+      {% endif %}
+    {% endfor %}
+
+    {% if cont_count > 0 %}
+      <div class="travel-continent-group">
+        <div class="travel-continent-header">
+          <h3 class="travel-continent-title">{{ cont_name }} <span class="travel-continent-zh">{{ cont_zh }}</span></h3>
+          <span class="badge">{{ cont_count }} {% if cont_count == 1 %}country{% else %}countries{% endif %}</span>
+        </div>
+
+        <div class="travel-country-grid">
+          {% for country in countries %}
+            {% if country.continent == cont_name %}
+              {% assign country_post_url = nil %}
+              {% assign country_post_title = nil %}
+              {% if country.post_slug %}
+                {% for post in site.posts %}
+                  {% assign pslug = post.path | split: "/" | last | split: "." | first %}
+                  {% if pslug == country.post_slug %}
+                    {% assign country_post_url = post.url | prepend: site.baseurl %}
+                    {% assign country_post_title = post.title %}
+                  {% endif %}
+                {% endfor %}
+              {% endif %}
+
+              <article class="travel-country-card status-{{ country.status }}" data-country="{{ country.code }}" tabindex="0" aria-label="{{ country.name }} — click to focus on map">
+                <div class="travel-country-top">
+                  <div class="travel-country-identity">
+                    <span class="travel-flag" aria-hidden="true">{{ country.flag }}</span>
+                    <div>
+                      <div class="travel-country-name-row">
+                        <span class="travel-country-primary">{{ country.name }}</span>
+                        {% if country.note %}
+                          <span class="travel-country-note">{{ country.note }}</span>
+                        {% endif %}
+                      </div>
+                      <span class="travel-country-sub">{{ country.zh }}</span>
+                    </div>
+                  </div>
+                  <span class="travel-status-badge status-{{ country.status }}">{% if country.status == "lived" %}Lived{% else %}Visited{% endif %}</span>
+                </div>
+
+                {% if country.cities and country.cities.size > 0 %}
+                  <div class="travel-city-chips">
+                    {% for city in country.cities %}
+                      {% assign city_post_url = nil %}
+                      {% assign city_post_title = nil %}
+                      {% if city.post_slug %}
+                        {% for post in site.posts %}
+                          {% assign pslug = post.path | split: "/" | last | split: "." | first %}
+                          {% if pslug == city.post_slug %}
+                            {% assign city_post_url = post.url | prepend: site.baseurl %}
+                            {% assign city_post_title = post.title %}
+                          {% endif %}
+                        {% endfor %}
+                      {% endif %}
+
+                      {% if city_post_url %}
+                        <a class="travel-city-chip has-post" href="{{ city_post_url }}" title="{{ city_post_title | escape }}">{{ city.name }} · Essay ↗</a>
+                      {% else %}
+                        <button type="button" class="travel-city-chip" data-country="{{ country.code }}" data-city-coords="[{{ city.coords[0] }},{{ city.coords[1] }}]" data-city-label="{{ city.name }}">{{ city.name }}{% if city.note %} <span class="chip-note">· {{ city.note }}</span>{% endif %}</button>
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                {% elsif country_post_url %}
+                  <div class="travel-city-chips">
+                    <a class="travel-city-chip has-post" href="{{ country_post_url }}" title="{{ country_post_title | escape }}">Essay ↗</a>
+                  </div>
+                {% endif %}
+              </article>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  {% endfor %}
+</section>
+
+<script id="travel-data-json" type="application/json">{{ site.data.travel | jsonify }}</script>
+<script id="travel-posts-json" type="application/json">
+{
+{% for post in site.posts %}{% assign slug = post.path | split: "/" | last | split: "." | first %}  {{ slug | jsonify }}: {"url": {{ post.url | prepend: site.baseurl | jsonify }}, "title": {{ post.title | jsonify }}}{% unless forloop.last %},{% endunless %}
+{% endfor %}
+}
+</script>
+<script defer src="{{ '/assets/vendor/d3.min.js' | prepend: site.baseurl }}"></script>
+<script defer src="{{ '/assets/vendor/topojson-client.min.js' | prepend: site.baseurl }}"></script>
+<script defer src="{{ '/assets/js/travel-map.js' | prepend: site.baseurl }}"></script>

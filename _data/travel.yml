@@ -1,0 +1,207 @@
+# Travel Footprint Data — edit this file to light up countries & pin cities on /travel/
+# status: "lived" (amber) | "visited" (sky blue)
+# post_slug: matches a filename in _posts/ (without extension) to auto-link your blog post
+countries:
+  - code: CN
+    numeric: ["156", "158"]
+    name: China
+    zh: 中国
+    flag: "🇨🇳"
+    continent: Asia
+    continent_zh: 亚洲
+    status: lived
+    focus_center: [106, 34]
+    focus_scale: 3.1
+    cities:
+      - name: Beijing
+        zh: 北京
+        coords: [116.4074, 39.9042]
+        label_dir: right
+      - name: Shanghai
+        zh: 上海
+        coords: [121.4737, 31.2304]
+        note: "SJTU"
+        label_dir: right
+      - name: Datong
+        zh: 大同
+        coords: [113.3001, 40.0768]
+        post_slug: "2026-12-02-datong-trip"
+        label_dir: left
+      - name: Hong Kong
+        zh: 香港
+        coords: [114.1694, 22.3193]
+        label_dir: left
+      - name: Taipei
+        zh: 台北
+        coords: [121.5654, 25.0330]
+        post_slug: "2025-12-26-taipei-trip"
+        label_dir: right
+
+  - code: US
+    numeric: ["840"]
+    name: United States
+    zh: 美国
+    flag: "🇺🇸"
+    continent: North America
+    continent_zh: 北美洲
+    status: lived
+    focus_center: [-98, 39]
+    focus_scale: 3.0
+    cities:
+      - name: SF Bay Area
+        zh: 旧金山湾区
+        coords: [-122.2712, 37.65]
+        note: "Home"
+        label_dir: left
+      - name: Los Angeles
+        zh: 洛杉矶
+        coords: [-118.2437, 34.0522]
+        label_dir: right
+      - name: Pittsburgh
+        zh: 匹兹堡
+        coords: [-79.9959, 40.4406]
+        note: "CMU"
+        label_dir: left
+      - name: New York
+        zh: 纽约
+        coords: [-74.0060, 40.7128]
+        label_dir: right
+
+  - code: JP
+    numeric: ["392"]
+    name: Japan
+    zh: 日本
+    flag: "🇯🇵"
+    continent: Asia
+    continent_zh: 亚洲
+    status: visited
+    focus_center: [138, 36]
+    focus_scale: 4.5
+
+  - code: KR
+    numeric: ["410"]
+    name: South Korea
+    zh: 韩国
+    flag: "🇰🇷"
+    continent: Asia
+    continent_zh: 亚洲
+    status: visited
+    focus_center: [128, 36]
+    focus_scale: 5.5
+
+  - code: TH
+    numeric: ["764"]
+    name: Thailand
+    zh: 泰国
+    flag: "🇹🇭"
+    continent: Asia
+    continent_zh: 亚洲
+    status: visited
+    focus_center: [101, 14]
+    focus_scale: 4.5
+
+  - code: GB
+    numeric: ["826"]
+    name: United Kingdom
+    zh: 英国
+    flag: "🇬🇧"
+    continent: Europe
+    continent_zh: 欧洲
+    status: visited
+    focus_center: [-2, 54]
+    focus_scale: 5.0
+    post_slug: "2026-08-08-london-trip"
+    cities:
+      - name: London
+        zh: 伦敦
+        coords: [-0.1276, 51.5072]
+        post_slug: "2026-08-08-london-trip"
+        label_dir: right
+
+  - code: CA
+    numeric: ["124"]
+    name: Canada
+    zh: 加拿大
+    flag: "🇨🇦"
+    continent: North America
+    continent_zh: 北美洲
+    status: visited
+    focus_center: [-96, 56]
+    focus_scale: 2.4
+
+  - code: MX
+    numeric: ["484"]
+    name: Mexico
+    zh: 墨西哥
+    flag: "🇲🇽"
+    continent: North America
+    continent_zh: 北美洲
+    status: visited
+    focus_center: [-102, 23]
+    focus_scale: 3.8
+
+  - code: CU
+    numeric: ["192"]
+    name: Cuba
+    zh: 古巴
+    flag: "🇨🇺"
+    continent: North America
+    continent_zh: 北美洲
+    status: visited
+    focus_center: [-79, 21.5]
+    focus_scale: 5.2
+
+  - code: SV
+    numeric: ["222"]
+    name: El Salvador
+    zh: 萨尔瓦多
+    flag: "🇸🇻"
+    continent: North America
+    continent_zh: 北美洲
+    status: visited
+    focus_center: [-88.9, 13.7]
+    focus_scale: 6.5
+
+  - code: CR
+    numeric: ["188"]
+    name: Costa Rica
+    zh: 哥斯达黎加
+    flag: "🇨🇷"
+    continent: North America
+    continent_zh: 北美洲
+    status: visited
+    focus_center: [-84, 10]
+    focus_scale: 6.0
+
+  - code: PA
+    numeric: ["591"]
+    name: Panama
+    zh: 巴拿马
+    flag: "🇵🇦"
+    continent: North America
+    continent_zh: 北美洲
+    status: visited
+    focus_center: [-80, 8.5]
+    focus_scale: 6.0
+
+  - code: CO
+    numeric: ["170"]
+    name: Colombia
+    zh: 哥伦比亚
+    flag: "🇨🇴"
+    continent: South America
+    continent_zh: 南美洲
+    status: visited
+    focus_center: [-74, 4]
+    focus_scale: 4.0
+
+  - code: EC
+    numeric: ["218"]
+    name: Ecuador
+    zh: 厄瓜多尔
+    flag: "🇪🇨"
+    continent: South America
+    continent_zh: 南美洲
+    status: visited
+    focus_center: [-78.5, -1.5]
+    focus_scale: 5.0
