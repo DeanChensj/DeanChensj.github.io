@@ -23,9 +23,13 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
 {% endfor %}
 
 {% assign total_cities = 0 %}
+{% assign cn_provinces_count = 0 %}
 {% assign seen_slugs = "|" %}
 {% assign total_essays = 0 %}
 {% for c in countries %}
+  {% if c.code == "CN" and c.provinces %}
+    {% assign cn_provinces_count = c.provinces.size %}
+  {% endif %}
   {% if c.post_slug %}
     {% assign token = "|" | append: c.post_slug | append: "|" %}
     {% unless seen_slugs contains token %}
@@ -46,6 +50,7 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
     {% endfor %}
   {% endif %}
 {% endfor %}
+{% assign cn_provinces_pct = cn_provinces_count | times: 100.0 | divided_by: 34 | round: 1 %}
 
 <section class="travel-hero">
   <a class="back-link" href="{{ site.baseurl }}/">← Back to Home</a>
@@ -59,12 +64,12 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
     <div class="travel-stat-card accent-sky">
       <span class="travel-stat-value" id="stat-countries">{{ total_countries }}</span>
       <span class="travel-stat-label">Countries</span>
-      <span class="travel-stat-sub" id="stat-world-pct">{{ world_pct }}% of 195</span>
+      <span class="travel-stat-sub" id="stat-world-pct">{{ world_pct }}% of 195 · {{ total_continents }} continents</span>
     </div>
     <div class="travel-stat-card accent-indigo">
-      <span class="travel-stat-value" id="stat-continents">{{ total_continents }}<span class="travel-stat-denom"> / 7</span></span>
-      <span class="travel-stat-label">Continents</span>
-      <span class="travel-stat-sub" id="stat-continents-sub">Asia · Americas · Europe</span>
+      <span class="travel-stat-value" id="stat-provinces">{{ cn_provinces_count }}<span class="travel-stat-denom"> / 34</span></span>
+      <span class="travel-stat-label">China Provinces</span>
+      <span class="travel-stat-sub" id="stat-provinces-sub">{{ cn_provinces_pct }}% explored</span>
     </div>
     <div class="travel-stat-card accent-amber">
       <span class="travel-stat-value" id="stat-cities">{{ total_cities }}</span>
@@ -103,7 +108,7 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
     </div>
   </div>
 
-  <div id="travel-map-stage" class="travel-map-stage" data-world-url="{{ '/assets/data/world-110m.json' | prepend: site.baseurl }}">
+  <div id="travel-map-stage" class="travel-map-stage" data-world-url="{{ '/assets/data/world-110m.json' | prepend: site.baseurl }}" data-china-url="{{ '/assets/data/china-provinces.json' | prepend: site.baseurl }}">
     <div class="travel-map-loading" id="travel-map-loading">
       <span class="loading-pulse"></span>
       <span>Loading world atlas…</span>
@@ -164,7 +169,9 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
                     <div>
                       <div class="travel-country-name-row">
                         <span class="travel-country-primary">{{ country.name }}</span>
-                        {% if country.note %}
+                        {% if country.provinces and country.provinces.size > 0 %}
+                          <span class="travel-country-note">{{ country.provinces.size }} / 34 provinces</span>
+                        {% elsif country.note %}
                           <span class="travel-country-note">{{ country.note }}</span>
                         {% endif %}
                       </div>
@@ -200,6 +207,17 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
                   <div class="travel-city-chips">
                     <a class="travel-city-chip has-post" href="{{ country_post_url }}" title="{{ country_post_title | escape }}">Essay ↗</a>
                   </div>
+                {% endif %}
+
+                {% if country.provinces and country.provinces.size > 0 %}
+                  <details class="travel-provinces-drawer">
+                    <summary class="travel-provinces-summary">Visited provinces ({{ country.provinces.size }} / 34)</summary>
+                    <div class="travel-province-chips">
+                      {% for prov in country.provinces %}
+                        <button type="button" class="travel-province-chip" data-province="{{ prov.adcode }}">{{ prov.name }}</button>
+                      {% endfor %}
+                    </div>
+                  </details>
                 {% endif %}
               </article>
             {% endif %}

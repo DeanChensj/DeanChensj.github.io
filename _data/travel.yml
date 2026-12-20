@@ -10,8 +10,28 @@ countries:
     continent: Asia
     continent_zh: 亚洲
     status: lived
-    focus_center: [106, 34]
-    focus_scale: 3.1
+    focus_center: [105, 34.5]
+    focus_scale: 3.25
+    provinces:
+      - { adcode: "110000", name: Beijing, zh: 北京 }
+      - { adcode: "120000", name: Tianjin, zh: 天津 }
+      - { adcode: "140000", name: Shanxi, zh: 山西 }
+      - { adcode: "310000", name: Shanghai, zh: 上海 }
+      - { adcode: "320000", name: Jiangsu, zh: 江苏 }
+      - { adcode: "340000", name: Anhui, zh: 安徽 }
+      - { adcode: "350000", name: Fujian, zh: 福建 }
+      - { adcode: "360000", name: Jiangxi, zh: 江西 }
+      - { adcode: "410000", name: Henan, zh: 河南 }
+      - { adcode: "420000", name: Hubei, zh: 湖北 }
+      - { adcode: "430000", name: Hunan, zh: 湖南 }
+      - { adcode: "440000", name: Guangdong, zh: 广东 }
+      - { adcode: "500000", name: Chongqing, zh: 重庆 }
+      - { adcode: "510000", name: Sichuan, zh: 四川 }
+      - { adcode: "610000", name: Shaanxi, zh: 陕西 }
+      - { adcode: "620000", name: Gansu, zh: 甘肃 }
+      - { adcode: "630000", name: Qinghai, zh: 青海 }
+      - { adcode: "710000", name: Taiwan, zh: 台湾 }
+      - { adcode: "810000", name: Hong Kong, zh: 香港 }
     cities:
       - name: Beijing
         zh: 北京
@@ -48,6 +68,10 @@ countries:
     focus_center: [-98, 39]
     focus_scale: 3.0
     cities:
+      - name: Seattle
+        zh: 西雅图
+        coords: [-122.3321, 47.6062]
+        label_dir: right
       - name: SF Bay Area
         zh: 旧金山湾区
         coords: [-122.2712, 37.65]
@@ -56,7 +80,15 @@ countries:
       - name: Los Angeles
         zh: 洛杉矶
         coords: [-118.2437, 34.0522]
+        label_dir: left
+      - name: San Diego
+        zh: 圣地亚哥
+        coords: [-117.1611, 32.7157]
         label_dir: right
+      - name: Chicago
+        zh: 芝加哥
+        coords: [-87.6298, 41.8781]
+        label_dir: top
       - name: Pittsburgh
         zh: 匹兹堡
         coords: [-79.9959, 40.4406]
@@ -65,6 +97,14 @@ countries:
       - name: New York
         zh: 纽约
         coords: [-74.0060, 40.7128]
+        label_dir: right
+      - name: Washington, D.C.
+        zh: 华盛顿特区
+        coords: [-77.0369, 38.9072]
+        label_dir: right
+      - name: Atlanta
+        zh: 亚特兰大
+        coords: [-84.3880, 33.7490]
         label_dir: right
 
   - code: JP

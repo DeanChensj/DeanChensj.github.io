@@ -26,12 +26,14 @@
 
   var countries = Array.isArray(travelData.countries) ? travelData.countries : [];
   var worldUrl = stage.getAttribute('data-world-url') || '/assets/data/world-110m.json';
+  var chinaUrl = stage.getAttribute('data-china-url') || '';
   var loadingEl = document.getElementById('travel-map-loading');
   var tooltipEl = document.getElementById('travel-tooltip');
 
   // Lookup maps
   var countryByCode = new Map();
   var numericToCountry = new Map();
+  var visitedProvinces = new Map();
   var allCities = [];
   var continentsSet = new Set();
   var essaySlugs = new Set();
@@ -45,6 +47,11 @@
     (country.numeric || []).forEach(function (num) {
       numericToCountry.set(String(num).padStart(3, '0'), country);
     });
+    if (country.code === 'CN' && Array.isArray(country.provinces)) {
+      country.provinces.forEach(function (prov) {
+        visitedProvinces.set(String(prov.adcode), prov);
+      });
+    }
     (country.cities || []).forEach(function (city) {
       if (city.post_slug && postsMap[city.post_slug]) {
         essaySlugs.add(city.post_slug);
@@ -65,8 +72,8 @@
   // Sync dynamic stats
   var statCountries = document.getElementById('stat-countries');
   var statWorldPct = document.getElementById('stat-world-pct');
-  var statContinents = document.getElementById('stat-continents');
-  var statContinentsSub = document.getElementById('stat-continents-sub');
+  var statProvinces = document.getElementById('stat-provinces');
+  var statProvincesSub = document.getElementById('stat-provinces-sub');
   var statCities = document.getElementById('stat-cities');
   var statCitiesSub = document.getElementById('stat-cities-sub');
   var statEssays = document.getElementById('stat-essays');
@@ -76,21 +83,11 @@
       cityCountryCodes.push(country.code);
     }
   });
-  var continentDisplayOrder = ['Asia', 'North America', 'South America', 'Europe', 'Oceania', 'Africa'];
-  var orderedContinents = continentDisplayOrder.filter(function (name) {
-    return continentsSet.has(name);
-  });
-  var continentSummaryLabels = [];
-  if (continentsSet.has('Asia')) continentSummaryLabels.push('Asia');
-  if (continentsSet.has('North America') || continentsSet.has('South America')) continentSummaryLabels.push('Americas');
-  if (continentsSet.has('Europe')) continentSummaryLabels.push('Europe');
-  if (continentsSet.has('Oceania')) continentSummaryLabels.push('Oceania');
-  if (continentsSet.has('Africa')) continentSummaryLabels.push('Africa');
-
+  var worldPctStr = ((countries.length / 195) * 100).toFixed(1);
   if (statCountries) statCountries.textContent = String(countries.length);
-  if (statWorldPct) statWorldPct.textContent = ((countries.length / 195) * 100).toFixed(1) + '% of 195';
-  if (statContinents) statContinents.innerHTML = orderedContinents.length + '<span class="travel-stat-denom"> / 7</span>';
-  if (statContinentsSub && continentSummaryLabels.length) statContinentsSub.textContent = continentSummaryLabels.join(' · ');
+  if (statWorldPct) statWorldPct.textContent = worldPctStr + '% of 195 · ' + continentsSet.size + ' continents';
+  if (statProvinces) statProvinces.innerHTML = visitedProvinces.size + '<span class="travel-stat-denom"> / 34</span>';
+  if (statProvincesSub) statProvincesSub.textContent = ((visitedProvinces.size / 34) * 100).toFixed(1) + '% explored';
   if (statCities) statCities.textContent = String(allCities.length);
   if (statCitiesSub && cityCountryCodes.length) statCitiesSub.textContent = cityCountryCodes.join(' · ');
   if (statEssays) statEssays.textContent = String(essaySlugs.size);
@@ -101,7 +98,7 @@
 
   var REGION_PRESETS = {
     world: null,
-    china: { center: [106, 33], scale: 3.3 },
+    china: { center: [105, 34.5], scale: 3.25 },
     usa: { center: [-97, 39], scale: 3.1 },
     americas: { center: [-88, 15], scale: 2.35 }
   };
@@ -226,6 +223,42 @@
     });
   }
 
+  var provinceChips = Array.prototype.slice.call(document.querySelectorAll('.travel-province-chip[data-province]'));
+
+  function setHoveredProvince(adcode, on) {
+    if (!adcode) return;
+    d3.selectAll('.map-province[data-province="' + adcode + '"]').classed('is-hovered', on);
+    provinceChips.forEach(function (chip) {
+      if (chip.getAttribute('data-province') === adcode) {
+        chip.classList.toggle('is-hovered', on);
+      }
+    });
+  }
+
+  function showProvinceTooltip(props, visited, clientX, clientY) {
+    if (!tooltipEl) return;
+    if (!visited) {
+      tooltipEl.innerHTML = '<div class="tt-muted">' + escapeHtml(props.name + ' · ' + props.zh) + '</div>';
+      tooltipEl.hidden = false;
+      positionTooltip(clientX, clientY);
+      return;
+    }
+    var china = countryByCode.get('CN');
+    var flag = china && china.flag ? china.flag : '🇨🇳';
+    tooltipEl.innerHTML =
+      '<div class="tt-header">' +
+      '<span class="tt-dot is-lived"></span>' +
+      '<strong>' + escapeHtml(props.name) + '</strong>' +
+      '<span class="tt-en">' + escapeHtml(props.zh) + '</span>' +
+      '</div>' +
+      '<div class="tt-meta">' +
+      '<span class="tt-status is-lived">Visited</span>' +
+      '<span>' + escapeHtml(flag + ' China') + '</span>' +
+      '</div>';
+    tooltipEl.hidden = false;
+    positionTooltip(clientX, clientY);
+  }
+
   function labelOffset(dir) {
     switch (dir) {
       case 'left':
@@ -240,12 +273,19 @@
     }
   }
 
-  fetch(worldUrl)
-    .then(function (resp) {
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      return resp.json();
-    })
-    .then(function (world) {
+  var worldFetch = fetch(worldUrl).then(function (resp) {
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+  });
+  var chinaFetch = chinaUrl
+    ? fetch(chinaUrl).then(function (resp) { return resp.ok ? resp.json() : null; }).catch(function () { return null; })
+    : Promise.resolve(null);
+
+  Promise.all([worldFetch, chinaFetch])
+    .then(function (results) {
+      var world = results[0];
+      var chinaGeo = results[1];
+      var hasChinaProvinces = Boolean(chinaGeo && Array.isArray(chinaGeo.features) && chinaGeo.features.length);
       if (loadingEl) loadingEl.remove();
 
       var allFeatures = topojson.feature(world, world.objects.countries).features;
@@ -338,6 +378,45 @@
           }
         });
 
+      // China provincial layer (shown smoothly when zoomed in >= LABEL_ZOOM_THRESHOLD)
+      if (hasChinaProvinces) {
+        var provincesLayer = viewport.append('g').attr('class', 'china-provinces-layer');
+        provincesLayer.selectAll('path.map-province')
+          .data(chinaGeo.features)
+          .enter()
+          .append('path')
+          .attr('class', function (d) {
+            var adcode = String(d.properties && d.properties.adcode || '');
+            return visitedProvinces.has(adcode) ? 'map-province is-visited' : 'map-province';
+          })
+          .attr('data-province', function (d) {
+            return String(d.properties && d.properties.adcode || '');
+          })
+          .attr('d', path)
+          .on('mouseenter', function (event, d) {
+            var props = d.properties || {};
+            var adcode = String(props.adcode || '');
+            var isVisited = visitedProvinces.has(adcode);
+            setHoveredProvince(adcode, true);
+            setHoveredCountry('CN', true);
+            showProvinceTooltip(props, isVisited, event.clientX, event.clientY);
+          })
+          .on('mousemove', function (event) {
+            positionTooltip(event.clientX, event.clientY);
+          })
+          .on('mouseleave', function (event, d) {
+            var adcode = String(d.properties && d.properties.adcode || '');
+            setHoveredProvince(adcode, false);
+            setHoveredCountry('CN', false);
+            hideTooltip();
+          })
+          .on('click', function () {
+            if (currentZoomK < 2.2) {
+              applyRegionPreset('china');
+            }
+          });
+      }
+
       // Cities layer
       var citiesLayer = viewport.append('g').attr('class', 'cities-layer');
       var cityGroups = citiesLayer.selectAll('g.city-marker')
@@ -427,6 +506,7 @@
             return 'translate(' + c._pt[0] + ',' + c._pt[1] + ') scale(' + inv + ')';
           });
           citiesLayer.classed('show-labels', t.k >= LABEL_ZOOM_THRESHOLD);
+          viewport.classed('show-china-provinces', hasChinaProvinces && t.k >= LABEL_ZOOM_THRESHOLD);
         });
 
       svg.call(zoom);
@@ -510,7 +590,7 @@
           setHoveredCountry(code, false);
         });
         card.addEventListener('click', function (event) {
-          if (event.target.closest('a, button')) return;
+          if (event.target.closest('a, button, summary, details')) return;
           var country = countryByCode.get(code);
           if (!country) return;
           scrollMapIntoViewIfNeeded();
@@ -553,6 +633,26 @@
       document.querySelectorAll('.travel-city-chip.has-post').forEach(function (link) {
         link.addEventListener('click', function (event) {
           event.stopPropagation();
+        });
+      });
+
+      // Province drawer chip hover & click sync
+      provinceChips.forEach(function (chip) {
+        var adcode = chip.getAttribute('data-province');
+        chip.addEventListener('mouseenter', function () {
+          setHoveredProvince(adcode, true);
+        });
+        chip.addEventListener('mouseleave', function () {
+          setHoveredProvince(adcode, false);
+        });
+        chip.addEventListener('click', function (event) {
+          event.stopPropagation();
+          scrollMapIntoViewIfNeeded();
+          applyRegionPreset('china');
+          setHoveredProvince(adcode, true);
+          window.setTimeout(function () {
+            setHoveredProvince(adcode, false);
+          }, 1800);
         });
       });
     })
