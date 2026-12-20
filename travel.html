@@ -122,12 +122,12 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
 </section>
 
 <section class="travel-directory" aria-label="Visited countries and cities directory">
-  <div class="section-header">
+  <div class="section-header travel-directory-header">
     <div>
       <span class="section-eyebrow">FOOTPRINT DIRECTORY</span>
       <h2 class="section-title">Places by Continent</h2>
     </div>
-    <p class="section-desc">Hover to highlight on the map · Click a country or city to zoom in</p>
+    <button type="button" class="travel-toggle-all-btn" id="travel-toggle-all">Expand all</button>
   </div>
 
   {% for cont_name in continent_order %}
@@ -141,13 +141,20 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
     {% endfor %}
 
     {% if cont_count > 0 %}
-      <div class="travel-continent-group">
-        <div class="travel-continent-header">
-          <h3 class="travel-continent-title">{{ cont_name }} <span class="travel-continent-zh">{{ cont_zh }}</span></h3>
-          <span class="badge">{{ cont_count }} {% if cont_count == 1 %}country{% else %}countries{% endif %}</span>
-        </div>
+      <details class="travel-continent-drawer">
+        <summary class="travel-continent-summary">
+          <div class="travel-continent-left">
+            <h3 class="travel-continent-title">{{ cont_name }} <span class="travel-continent-zh">{{ cont_zh }}</span></h3>
+            <span class="travel-continent-flags" aria-hidden="true">{% for c in countries %}{% if c.continent == cont_name %}{{ c.flag }}{% endif %}{% endfor %}</span>
+          </div>
+          <div class="travel-continent-right">
+            <span class="badge">{{ cont_count }} {% if cont_count == 1 %}country{% else %}countries{% endif %}</span>
+            <span class="toggle-chevron" aria-hidden="true">▾</span>
+          </div>
+        </summary>
 
-        <div class="travel-country-grid">
+        <div class="travel-continent-body">
+          <div class="travel-country-grid">
           {% for country in countries %}
             {% if country.continent == cont_name %}
               {% assign country_post_url = nil %}
@@ -175,7 +182,7 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
                           <span class="travel-country-note">{{ country.note }}</span>
                         {% endif %}
                       </div>
-                      <span class="travel-country-sub">{{ country.zh }}</span>
+                      <span class="travel-country-sub">{{ country.zh }}{% if country.year %} <span class="travel-year">· {{ country.year }}</span>{% endif %}</span>
                     </div>
                   </div>
                   <span class="travel-status-badge status-{{ country.status }}">{% if country.status == "lived" %}Lived{% else %}Visited{% endif %}</span>
@@ -197,9 +204,9 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
                       {% endif %}
 
                       {% if city_post_url %}
-                        <a class="travel-city-chip has-post" href="{{ city_post_url }}" title="{{ city_post_title | escape }}">{{ city.name }} · Essay ↗</a>
+                        <a class="travel-city-chip has-post" href="{{ city_post_url }}" title="{{ city_post_title | escape }}">{{ city.name }}{% if city.year %} <span class="chip-note">· {{ city.year }}</span>{% endif %} · Essay ↗</a>
                       {% else %}
-                        <button type="button" class="travel-city-chip" data-country="{{ country.code }}" data-city-coords="[{{ city.coords[0] }},{{ city.coords[1] }}]" data-city-label="{{ city.name }}">{{ city.name }}{% if city.note %} <span class="chip-note">· {{ city.note }}</span>{% endif %}</button>
+                        <button type="button" class="travel-city-chip" data-country="{{ country.code }}" data-city-coords="[{{ city.coords[0] }},{{ city.coords[1] }}]" data-city-label="{{ city.name }}">{{ city.name }}{% if city.note %} <span class="chip-note">· {{ city.note }}</span>{% endif %}{% if city.year %} <span class="chip-note">· {{ city.year }}</span>{% endif %}</button>
                       {% endif %}
                     {% endfor %}
                   </div>
@@ -214,7 +221,7 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
                     <summary class="travel-provinces-summary">Visited provinces ({{ country.provinces.size }} / 34)</summary>
                     <div class="travel-province-chips">
                       {% for prov in country.provinces %}
-                        <button type="button" class="travel-province-chip" data-province="{{ prov.adcode }}">{{ prov.name }}</button>
+                        <button type="button" class="travel-province-chip" data-province="{{ prov.adcode }}">{{ prov.name }}{% if prov.year %} <span class="chip-note">· {{ prov.year }}</span>{% endif %}</button>
                       {% endfor %}
                     </div>
                   </details>
@@ -222,8 +229,9 @@ excerpt: "Interactive world travel footprint map — 14 countries across 4 conti
               </article>
             {% endif %}
           {% endfor %}
+          </div>
         </div>
-      </div>
+      </details>
     {% endif %}
   {% endfor %}
 </section>

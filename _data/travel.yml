@@ -1,5 +1,6 @@
 # Travel Footprint Data — edit this file to light up countries & pin cities on /travel/
 # status: "lived" (amber) | "visited" (sky blue)
+# year: optional year or range (e.g. 2026 or "2024–2026") — supported on countries, provinces, and cities
 # post_slug: matches a filename in _posts/ (without extension) to auto-link your blog post
 countries:
   - code: CN
@@ -15,7 +16,7 @@ countries:
     provinces:
       - { adcode: "110000", name: Beijing, zh: 北京 }
       - { adcode: "120000", name: Tianjin, zh: 天津 }
-      - { adcode: "140000", name: Shanxi, zh: 山西 }
+      - { adcode: "140000", name: Shanxi, zh: 山西, year: 2026 }
       - { adcode: "310000", name: Shanghai, zh: 上海 }
       - { adcode: "320000", name: Jiangsu, zh: 江苏 }
       - { adcode: "340000", name: Anhui, zh: 安徽 }
@@ -30,7 +31,7 @@ countries:
       - { adcode: "610000", name: Shaanxi, zh: 陕西 }
       - { adcode: "620000", name: Gansu, zh: 甘肃 }
       - { adcode: "630000", name: Qinghai, zh: 青海 }
-      - { adcode: "710000", name: Taiwan, zh: 台湾 }
+      - { adcode: "710000", name: Taiwan, zh: 台湾, year: 2025 }
       - { adcode: "810000", name: Hong Kong, zh: 香港 }
     cities:
       - name: Beijing
@@ -45,6 +46,7 @@ countries:
       - name: Datong
         zh: 大同
         coords: [113.3001, 40.0768]
+        year: 2026
         post_slug: "2026-12-02-datong-trip"
         label_dir: left
       - name: Hong Kong
@@ -54,6 +56,7 @@ countries:
       - name: Taipei
         zh: 台北
         coords: [121.5654, 25.0330]
+        year: 2025
         post_slug: "2025-12-26-taipei-trip"
         label_dir: right
 
@@ -148,6 +151,7 @@ countries:
     continent: Europe
     continent_zh: 欧洲
     status: visited
+    year: 2026
     focus_center: [-2, 54]
     focus_scale: 5.0
     post_slug: "2026-08-08-london-trip"
@@ -155,6 +159,7 @@ countries:
       - name: London
         zh: 伦敦
         coords: [-0.1276, 51.5072]
+        year: 2026
         post_slug: "2026-08-08-london-trip"
         label_dir: right
 

@@ -60,6 +60,7 @@
         name: city.name,
         zh: city.zh,
         note: city.note || '',
+        year: city.year != null ? String(city.year) : '',
         coords: city.coords,
         label_dir: city.label_dir || 'right',
         post_slug: city.post_slug || null,
@@ -174,6 +175,7 @@
       '</div>' +
       '<div class="tt-meta">' +
       '<span class="tt-status ' + statusClass + '">' + statusLabel + '</span>' +
+      (country.year != null && country.year !== '' ? '<span class="tt-year">' + escapeHtml(country.year) + '</span>' : '') +
       (country.note ? '<span class="tt-note">' + escapeHtml(country.note) + '</span>' : '') +
       '</div>';
 
@@ -200,6 +202,7 @@
       '</div>' +
       '<div class="tt-meta">' +
       '<span>' + escapeHtml((city.country.flag || '') + ' ' + city.country.name) + '</span>' +
+      (city.year ? '<span class="tt-year">' + escapeHtml(city.year) + '</span>' : '') +
       (city.note ? '<span class="tt-note">' + escapeHtml(city.note) + '</span>' : '') +
       '</div>';
     if (city.post) {
@@ -245,6 +248,10 @@
     }
     var china = countryByCode.get('CN');
     var flag = china && china.flag ? china.flag : '🇨🇳';
+    var provData = visitedProvinces.get(String(props.adcode || ''));
+    var yearHtml = provData && provData.year != null && provData.year !== ''
+      ? '<span class="tt-year">' + escapeHtml(provData.year) + '</span>'
+      : '';
     tooltipEl.innerHTML =
       '<div class="tt-header">' +
       '<span class="tt-dot is-lived"></span>' +
@@ -253,6 +260,7 @@
       '</div>' +
       '<div class="tt-meta">' +
       '<span class="tt-status is-lived">Visited</span>' +
+      yearHtml +
       '<span>' + escapeHtml(flag + ' China') + '</span>' +
       '</div>';
     tooltipEl.hidden = false;
@@ -655,6 +663,28 @@
           }, 1800);
         });
       });
+
+      // Expand all / Collapse all continent drawers
+      var toggleAllBtn = document.getElementById('travel-toggle-all');
+      var continentDrawers = Array.prototype.slice.call(document.querySelectorAll('.travel-continent-drawer'));
+      function syncToggleAllLabel() {
+        if (!toggleAllBtn || !continentDrawers.length) return;
+        var allOpen = continentDrawers.every(function (d) { return d.open; });
+        toggleAllBtn.textContent = allOpen ? 'Collapse all' : 'Expand all';
+      }
+      if (toggleAllBtn && continentDrawers.length) {
+        toggleAllBtn.addEventListener('click', function () {
+          var shouldOpen = !continentDrawers.every(function (d) { return d.open; });
+          continentDrawers.forEach(function (d) {
+            d.open = shouldOpen;
+          });
+          syncToggleAllLabel();
+        });
+        continentDrawers.forEach(function (d) {
+          d.addEventListener('toggle', syncToggleAllLabel);
+        });
+        syncToggleAllLabel();
+      }
     })
     .catch(function (err) {
       console.error('Failed to load world map data:', err);
