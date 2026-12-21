@@ -297,52 +297,113 @@
       if (loadingEl) loadingEl.remove();
 
       var allFeatures = topojson.feature(world, world.objects.countries).features;
-      var features = allFeatures.filter(function (f) {
+      var flatFeatures = allFeatures.filter(function (f) {
         return String(f.id).padStart(3, '0') !== '010';
       });
       var filteredCollection = {
         type: 'FeatureCollection',
-        features: features
+        features: flatFeatures
       };
 
-      var projection = d3.geoNaturalEarth1().fitExtent([[18, 16], [WIDTH - 18, HEIGHT - 16]], filteredCollection);
-      var path = d3.geoPath(projection);
+      // Projections: 2D Natural Earth & 3D Orthographic Globe
+      var flatProjection = d3.geoNaturalEarth1().fitExtent([[18, 16], [WIDTH - 18, HEIGHT - 16]], filteredCollection);
+      var flatPath = d3.geoPath(flatProjection);
 
-      // Pre-project city coordinates once for smooth zooming
+      var BASE_GLOBE_SCALE = 222;
+      var PACIFIC_CENTER = [-172, 24];
+      var PACIFIC_ROTATE = [-PACIFIC_CENTER[0], -PACIFIC_CENTER[1], 0];
+      var GLOBE_PRESETS = {
+        world: { center: PACIFIC_CENTER, zoom: 1.0 },
+        china: { center: [105, 34.5], zoom: 2.75 },
+        usa: { center: [-97, 39], zoom: 2.7 },
+        americas: { center: [-88, 15], zoom: 2.05 }
+      };
+
+      var globeProjection = d3.geoOrthographic()
+        .translate([WIDTH / 2, HEIGHT / 2])
+        .scale(BASE_GLOBE_SCALE)
+        .rotate(PACIFIC_ROTATE)
+        .clipAngle(90);
+      var globePath = d3.geoPath(globeProjection);
+
+      // Pre-project city coordinates once for fast 2D zooming
       allCities.forEach(function (c) {
-        c._pt = projection(c.coords) || [0, 0];
+        c._pt = flatProjection(c.coords) || [0, 0];
       });
+
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var viewMode = 'globe';
+      var activeRegion = 'world';
+      var globeRotate = PACIFIC_ROTATE.slice();
+      var globeScale = BASE_GLOBE_SCALE;
+      var globeTargetScale = BASE_GLOBE_SCALE;
+      var autoRotateEnabled = !reducedMotion;
+      var hoverPaused = false;
+      var isDragging = false;
+      var isAnimatingGlobe = false;
+      var globeAnimRaf = null;
+      var currentZoomK = 1;
+
+      var modeButtons = Array.prototype.slice.call(document.querySelectorAll('.travel-mode-btn[data-mode]'));
+      var hintTextEl = document.getElementById('travel-map-hint-text');
 
       var svg = d3.select(stage)
         .insert('svg', '#travel-tooltip')
         .attr('id', 'travel-map-svg')
+        .attr('class', 'is-mode-globe')
         .attr('viewBox', '0 0 ' + WIDTH + ' ' + HEIGHT)
         .attr('preserveAspectRatio', 'xMidYMid meet')
         .attr('role', 'img')
-        .attr('aria-label', 'Interactive world map highlighting visited and lived countries');
+        .attr('aria-label', 'Interactive world globe and map highlighting visited and lived countries');
+
+      // SVG gradients for 3D globe ocean depth & atmospheric rim
+      var defs = svg.append('defs');
+      var oceanGrad = defs.append('radialGradient')
+        .attr('id', 'globe-ocean-grad')
+        .attr('cx', '38%')
+        .attr('cy', '34%')
+        .attr('r', '68%');
+      oceanGrad.append('stop').attr('offset', '0%').attr('stop-color', '#1a2c4f');
+      oceanGrad.append('stop').attr('offset', '55%').attr('stop-color', '#0e192f');
+      oceanGrad.append('stop').attr('offset', '100%').attr('stop-color', '#070c17');
+
+      var atmoGrad = defs.append('radialGradient')
+        .attr('id', 'globe-atmo-grad')
+        .attr('cx', '50%')
+        .attr('cy', '50%')
+        .attr('r', '50%');
+      atmoGrad.append('stop').attr('offset', '78%').attr('stop-color', 'rgba(56, 189, 248, 0.20)');
+      atmoGrad.append('stop').attr('offset', '92%').attr('stop-color', 'rgba(56, 189, 248, 0.06)');
+      atmoGrad.append('stop').attr('offset', '100%').attr('stop-color', 'rgba(56, 189, 248, 0)');
 
       var viewport = svg.append('g').attr('class', 'map-viewport');
 
+      // Outer atmospheric glow (visible in 3D Globe mode)
+      var atmoHalo = viewport.append('circle')
+        .attr('class', 'globe-atmo-halo')
+        .attr('cx', WIDTH / 2)
+        .attr('cy', HEIGHT / 2)
+        .attr('r', BASE_GLOBE_SCALE + 26);
+
       // Sphere backdrop first so graticule lines remain crisp on top
-      viewport.append('path')
+      var spherePath = viewport.append('path')
         .datum({ type: 'Sphere' })
-        .attr('class', 'map-sphere')
-        .attr('d', path);
+        .attr('class', 'map-sphere');
 
       // Subtle latitude/longitude grid
-      viewport.append('path')
+      var graticulePath = viewport.append('path')
         .datum(d3.geoGraticule10())
-        .attr('class', 'map-graticule')
-        .attr('d', path);
+        .attr('class', 'map-graticule');
 
-      // Country paths
+      // Country paths (include Antarctica for 3D pole views; hidden via CSS in 2D Flat)
       var countriesLayer = viewport.append('g').attr('class', 'countries-layer');
-      countriesLayer.selectAll('path.map-country')
-        .data(features)
+      var countryPaths = countriesLayer.selectAll('path.map-country')
+        .data(allFeatures)
         .enter()
         .append('path')
         .attr('class', function (d) {
           var id = String(d.id).padStart(3, '0');
+          if (id === '010') return 'map-country is-antarctica';
           var country = numericToCountry.get(id);
           if (!country) return 'map-country';
           return 'map-country is-' + country.status;
@@ -352,8 +413,8 @@
           var country = numericToCountry.get(id);
           return country ? country.code : null;
         })
-        .attr('d', path)
         .on('mouseenter', function (event, d) {
+          hoverPaused = true;
           var id = String(d.id).padStart(3, '0');
           var country = numericToCountry.get(id);
           if (country) setHoveredCountry(country.code, true);
@@ -363,6 +424,7 @@
           positionTooltip(event.clientX, event.clientY);
         })
         .on('mouseleave', function (event, d) {
+          hoverPaused = false;
           var id = String(d.id).padStart(3, '0');
           var country = numericToCountry.get(id);
           if (country) setHoveredCountry(country.code, false);
@@ -381,15 +443,18 @@
             return;
           }
           if (country.focus_center && country.focus_scale) {
-            focusCoords(country.focus_center, country.focus_scale);
+            focusCountry(country);
             setActiveRegionButton('');
+            activeRegion = '';
           }
         });
 
       // China provincial layer (shown smoothly when zoomed in >= LABEL_ZOOM_THRESHOLD)
+      var provincesLayer = null;
+      var provincePaths = null;
       if (hasChinaProvinces) {
-        var provincesLayer = viewport.append('g').attr('class', 'china-provinces-layer');
-        provincesLayer.selectAll('path.map-province')
+        provincesLayer = viewport.append('g').attr('class', 'china-provinces-layer');
+        provincePaths = provincesLayer.selectAll('path.map-province')
           .data(chinaGeo.features)
           .enter()
           .append('path')
@@ -400,8 +465,8 @@
           .attr('data-province', function (d) {
             return String(d.properties && d.properties.adcode || '');
           })
-          .attr('d', path)
           .on('mouseenter', function (event, d) {
+            hoverPaused = true;
             var props = d.properties || {};
             var adcode = String(props.adcode || '');
             var isVisited = visitedProvinces.has(adcode);
@@ -413,13 +478,15 @@
             positionTooltip(event.clientX, event.clientY);
           })
           .on('mouseleave', function (event, d) {
+            hoverPaused = false;
             var adcode = String(d.properties && d.properties.adcode || '');
             setHoveredProvince(adcode, false);
             setHoveredCountry('CN', false);
             hideTooltip();
           })
           .on('click', function () {
-            if (currentZoomK < 2.2) {
+            var z = viewMode === 'globe' ? globeScale / BASE_GLOBE_SCALE : currentZoomK;
+            if (z < 2.2) {
               applyRegionPreset('china');
             }
           });
@@ -437,10 +504,7 @@
           return cls;
         })
         .attr('data-country', function (c) { return c.country.code; })
-        .attr('data-city', function (c) { return c.name; })
-        .attr('transform', function (c) {
-          return 'translate(' + c._pt[0] + ',' + c._pt[1] + ') scale(1)';
-        });
+        .attr('data-city', function (c) { return c.name; });
 
       // Invisible generous hit target for easy hover/click
       cityGroups.append('circle')
@@ -465,6 +529,7 @@
       cityGroups
         .on('mouseenter', function (event, c) {
           event.stopPropagation();
+          hoverPaused = true;
           d3.select(this).classed('is-hovered', true).raise();
           setHoveredCountry(c.country.code, true);
           showCityTooltip(c, event.clientX, event.clientY);
@@ -475,6 +540,7 @@
         })
         .on('mouseleave', function (event, c) {
           event.stopPropagation();
+          hoverPaused = false;
           d3.select(this).classed('is-hovered', false);
           setHoveredCountry(c.country.code, false);
           hideTooltip();
@@ -484,17 +550,144 @@
           if (c.post && c.post.url) {
             window.location.href = c.post.url;
           } else {
-            focusCoords(c.coords, 4.2);
+            focusCityCoords(c.coords);
             setActiveRegionButton('');
+            activeRegion = '';
           }
         });
 
-      // Zoom & pan
-      var currentZoomK = 1;
+      function shortestDeltaLng(from, to) {
+        return ((to - from + 540) % 360) - 180;
+      }
+
+      function cancelGlobeAnimation() {
+        if (globeAnimRaf !== null) {
+          window.cancelAnimationFrame(globeAnimRaf);
+          globeAnimRaf = null;
+        }
+        isAnimatingGlobe = false;
+        globeTargetScale = globeScale;
+      }
+
+      function renderGlobe() {
+        globeProjection.rotate(globeRotate).scale(globeScale);
+        spherePath.attr('d', globePath);
+        atmoHalo.attr('r', globeScale + 26);
+        graticulePath.attr('d', globePath);
+        countryPaths.attr('d', globePath);
+
+        var zoomRatio = globeScale / BASE_GLOBE_SCALE;
+        var showDetails = zoomRatio >= LABEL_ZOOM_THRESHOLD;
+
+        if (provincePaths && showDetails) {
+          provincePaths.attr('d', globePath);
+        }
+        citiesLayer.classed('show-labels', showDetails);
+        viewport.classed('show-china-provinces', hasChinaProvinces && showDetails);
+
+        var viewCenter = [-globeRotate[0], -globeRotate[1]];
+        cityGroups.each(function (c) {
+          var dist = d3.geoDistance(c.coords, viewCenter);
+          if (dist < Math.PI / 2 - 0.03) {
+            var pt = globeProjection(c.coords);
+            if (pt) {
+              this.style.display = '';
+              this.setAttribute('transform', 'translate(' + pt[0] + ',' + pt[1] + ') scale(1)');
+              return;
+            }
+          }
+          this.style.display = 'none';
+        });
+      }
+
+      function renderFlatPaths() {
+        spherePath.attr('d', flatPath);
+        graticulePath.attr('d', flatPath);
+        countryPaths.attr('d', flatPath);
+        if (provincePaths) provincePaths.attr('d', flatPath);
+        var inv = 1 / currentZoomK;
+        cityGroups.each(function (c) {
+          this.style.display = '';
+          this.setAttribute('transform', 'translate(' + c._pt[0] + ',' + c._pt[1] + ') scale(' + inv + ')');
+        });
+        citiesLayer.classed('show-labels', currentZoomK >= LABEL_ZOOM_THRESHOLD);
+        viewport.classed('show-china-provinces', hasChinaProvinces && currentZoomK >= LABEL_ZOOM_THRESHOLD);
+      }
+
+      function animateGlobeTo(centerLngLat, targetZoom, resumeAuto) {
+        cancelGlobeAnimation();
+        var startRot = globeRotate.slice();
+        var targetRot = [-centerLngLat[0], -centerLngLat[1], 0];
+        var dLng = shortestDeltaLng(startRot[0], targetRot[0]);
+        var dLat = targetRot[1] - startRot[1];
+        var startScale = globeScale;
+        var endScale = Math.max(BASE_GLOBE_SCALE, Math.min(BASE_GLOBE_SCALE * 5.5, BASE_GLOBE_SCALE * targetZoom));
+        var duration = 700;
+        var t0 = performance.now();
+        isAnimatingGlobe = true;
+        autoRotateEnabled = false;
+
+        function step(now) {
+          var p = Math.min(1, (now - t0) / duration);
+          var e = d3.easeCubicInOut(p);
+          globeRotate[0] = startRot[0] + dLng * e;
+          globeRotate[1] = startRot[1] + dLat * e;
+          globeRotate[2] = 0;
+          globeScale = startScale + (endScale - startScale) * e;
+          globeTargetScale = globeScale;
+          renderGlobe();
+          if (p < 1) {
+            globeAnimRaf = window.requestAnimationFrame(step);
+          } else {
+            globeAnimRaf = null;
+            isAnimatingGlobe = false;
+            globeTargetScale = globeScale;
+            if (resumeAuto && !reducedMotion) {
+              autoRotateEnabled = true;
+            }
+          }
+        }
+        globeAnimRaf = window.requestAnimationFrame(step);
+      }
+
+      // Unified animation loop: smooth zoom damping + gentle auto-rotation
+      var lastFrameTs = performance.now();
+      function frameLoop(now) {
+        var dt = Math.min(80, Math.max(0, now - lastFrameTs));
+        lastFrameTs = now;
+        if (viewMode === 'globe' && !isAnimatingGlobe && !document.hidden) {
+          var diff = globeTargetScale - globeScale;
+          if (Math.abs(diff) > 0.12) {
+            var alpha = 1 - Math.exp(-dt * 0.015);
+            globeScale = Math.abs(diff) < 0.2 ? globeTargetScale : globeScale + diff * alpha;
+            renderGlobe();
+          } else if (autoRotateEnabled && !hoverPaused && !isDragging) {
+            globeRotate[0] = ((globeRotate[0] + dt * 0.0055) + 180) % 360 - 180;
+            renderGlobe();
+          }
+        }
+        window.requestAnimationFrame(frameLoop);
+      }
+      window.requestAnimationFrame(frameLoop);
+
+      function normalizeWheelDeltaY(event) {
+        var dy = event.deltaY;
+        if (event.deltaMode === 1) dy *= 16;
+        else if (event.deltaMode === 2) dy *= 400;
+        return Math.max(-80, Math.min(80, dy));
+      }
+
+      // 2D Zoom & pan (strictly disabled while in 3D Globe mode)
       var zoom = d3.zoom()
         .scaleExtent([1, 9])
         .translateExtent([[-120, -80], [WIDTH + 120, HEIGHT + 80]])
+        .wheelDelta(function (event) {
+          var dy = normalizeWheelDeltaY(event);
+          var sens = (event.ctrlKey && !event.metaKey) ? 0.005 : 0.0025;
+          return -dy * sens;
+        })
         .filter(function (event) {
+          if (viewMode !== 'flat') return false;
           if (event.type === 'wheel') {
             return Boolean(event.ctrlKey || event.metaKey);
           }
@@ -504,6 +697,7 @@
           return !event.button;
         })
         .on('zoom', function (event) {
+          if (viewMode !== 'flat') return;
           var t = event.transform;
           currentZoomK = t.k;
           viewport.attr('transform', t);
@@ -517,12 +711,61 @@
           viewport.classed('show-china-provinces', hasChinaProvinces && t.k >= LABEL_ZOOM_THRESHOLD);
         });
 
-      svg.call(zoom);
-      svg.on('dblclick.zoom', null);
-      svg.on('mouseleave', hideTooltip);
+      // 3D Globe drag rotation (strictly disabled while in 2D Map mode)
+      var drag = d3.drag()
+        .filter(function (event) {
+          return viewMode === 'globe' && !event.button;
+        })
+        .on('start', function () {
+          isDragging = true;
+          autoRotateEnabled = false;
+          cancelGlobeAnimation();
+        })
+        .on('drag', function (event) {
+          if (viewMode !== 'globe') return;
+          var sensitivity = 75 / globeScale;
+          globeRotate[0] = ((globeRotate[0] + event.dx * sensitivity) + 180) % 360 - 180;
+          globeRotate[1] = Math.max(-65, Math.min(65, globeRotate[1] - event.dy * sensitivity));
+          setActiveRegionButton('');
+          activeRegion = '';
+          renderGlobe();
+        })
+        .on('end', function () {
+          isDragging = false;
+        });
 
-      function focusCoords(lngLat, scale) {
-        var pt = projection(lngLat);
+      svg.call(zoom);
+      svg.call(drag);
+      svg.on('dblclick.zoom', null);
+      svg.on('mouseleave', function () {
+        hoverPaused = false;
+        hideTooltip();
+      });
+
+      // Proportional, damped Mac trackpad pinch & Cmd/Ctrl+scroll zoom in 3D Globe mode
+      svg.node().addEventListener('wheel', function (event) {
+        if (viewMode !== 'globe') return;
+        if (!(event.ctrlKey || event.metaKey)) return;
+        event.preventDefault();
+        if (isAnimatingGlobe) cancelGlobeAnimation();
+        autoRotateEnabled = false;
+        var dy = normalizeWheelDeltaY(event);
+        var sens = (event.ctrlKey && !event.metaKey) ? 0.0042 : 0.0022;
+        globeTargetScale = Math.max(
+          BASE_GLOBE_SCALE,
+          Math.min(BASE_GLOBE_SCALE * 5.5, globeTargetScale * Math.exp(-dy * sens))
+        );
+        if (globeTargetScale > BASE_GLOBE_SCALE * 1.15) {
+          setActiveRegionButton('');
+          activeRegion = '';
+        } else if (globeTargetScale <= BASE_GLOBE_SCALE * 1.03) {
+          setActiveRegionButton('world');
+          activeRegion = 'world';
+        }
+      }, { passive: false });
+
+      function focusFlatCoords(lngLat, scale) {
+        var pt = flatProjection(lngLat);
         if (!pt) return;
         var target = d3.zoomIdentity
           .translate(WIDTH / 2, HEIGHT / 2)
@@ -534,22 +777,103 @@
           .call(zoom.transform, target);
       }
 
-      function applyRegionPreset(region) {
+      function focusCountry(country) {
+        if (!country || !country.focus_center) return;
+        if (viewMode === 'globe') {
+          var targetZoom = country.focus_scale ? Math.max(1.8, Math.min(4.2, country.focus_scale * 0.85)) : 2.5;
+          animateGlobeTo(country.focus_center, targetZoom, false);
+        } else if (country.focus_scale) {
+          focusFlatCoords(country.focus_center, country.focus_scale);
+        }
+      }
+
+      function focusCityCoords(lngLat) {
+        if (viewMode === 'globe') {
+          animateGlobeTo(lngLat, 3.6, false);
+        } else {
+          focusFlatCoords(lngLat, 4.2);
+        }
+      }
+
+      function applyRegionPreset(region, instant) {
+        activeRegion = region;
         setActiveRegionButton(region);
+        if (viewMode === 'globe') {
+          var gp = GLOBE_PRESETS[region] || GLOBE_PRESETS.world;
+          if (instant) {
+            cancelGlobeAnimation();
+            globeRotate = [-gp.center[0], -gp.center[1], 0];
+            globeScale = BASE_GLOBE_SCALE * gp.zoom;
+            globeTargetScale = globeScale;
+            autoRotateEnabled = (region === 'world') && !reducedMotion;
+            renderGlobe();
+          } else {
+            animateGlobeTo(gp.center, gp.zoom, region === 'world');
+          }
+          return;
+        }
         var preset = REGION_PRESETS[region];
         if (!preset) {
           svg.transition()
-            .duration(650)
+            .duration(instant ? 0 : 650)
             .ease(d3.easeCubicInOut)
             .call(zoom.transform, d3.zoomIdentity);
           return;
         }
-        focusCoords(preset.center, preset.scale);
+        if (instant) {
+          var pt = flatProjection(preset.center);
+          if (pt) {
+            svg.call(zoom.transform, d3.zoomIdentity.translate(WIDTH / 2, HEIGHT / 2).scale(preset.scale).translate(-pt[0], -pt[1]));
+          }
+        } else {
+          focusFlatCoords(preset.center, preset.scale);
+        }
       }
+
+      function setViewMode(mode, instant) {
+        viewMode = mode === 'flat' ? 'flat' : 'globe';
+        cancelGlobeAnimation();
+        svg.interrupt();
+        svg.classed('is-mode-globe', viewMode === 'globe');
+        svg.classed('is-mode-flat', viewMode === 'flat');
+        modeButtons.forEach(function (btn) {
+          var active = btn.getAttribute('data-mode') === viewMode;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        if (hintTextEl) {
+          hintTextEl.textContent = viewMode === 'globe'
+            ? 'Drag to spin globe · Pinch or ⌘/Ctrl+scroll to zoom · Click a country to focus · Click glowing pins to read essays'
+            : 'Pinch or ⌘/Ctrl+scroll to zoom · Click a country to focus · Click glowing pins to read essays';
+        }
+        if (viewMode === 'flat') {
+          autoRotateEnabled = false;
+          currentZoomK = 1;
+          svg.classed('is-zoomed', false);
+          renderFlatPaths();
+          if (activeRegion && activeRegion !== 'world') {
+            applyRegionPreset(activeRegion, true);
+          } else {
+            svg.call(zoom.transform, d3.zoomIdentity);
+          }
+        } else {
+          viewport.attr('transform', null);
+          currentZoomK = 1;
+          svg.classed('is-zoomed', false);
+          svg.call(zoom.transform, d3.zoomIdentity);
+          applyRegionPreset(activeRegion || 'world', Boolean(instant));
+        }
+      }
+
+      modeButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setViewMode(btn.getAttribute('data-mode'), false);
+        });
+      });
 
       regionButtons.forEach(function (btn) {
         btn.addEventListener('click', function () {
-          applyRegionPreset(btn.getAttribute('data-region'));
+          applyRegionPreset(btn.getAttribute('data-region'), false);
         });
       });
 
@@ -559,19 +883,39 @@
 
       if (btnZoomIn) {
         btnZoomIn.addEventListener('click', function () {
-          svg.transition().duration(320).call(zoom.scaleBy, 1.5);
+          if (viewMode === 'globe') {
+            if (isAnimatingGlobe) cancelGlobeAnimation();
+            autoRotateEnabled = false;
+            globeTargetScale = Math.min(BASE_GLOBE_SCALE * 5.5, globeTargetScale * 1.32);
+          } else {
+            svg.transition().duration(380).ease(d3.easeCubicOut).call(zoom.scaleBy, 1.35);
+          }
           setActiveRegionButton('');
+          activeRegion = '';
         });
       }
       if (btnZoomOut) {
         btnZoomOut.addEventListener('click', function () {
-          svg.transition().duration(320).call(zoom.scaleBy, 1 / 1.5);
-          if (currentZoomK / 1.5 <= 1.15) setActiveRegionButton('world');
+          if (viewMode === 'globe') {
+            if (isAnimatingGlobe) cancelGlobeAnimation();
+            globeTargetScale = Math.max(BASE_GLOBE_SCALE, globeTargetScale / 1.32);
+            if (globeTargetScale <= BASE_GLOBE_SCALE * 1.05) {
+              setActiveRegionButton('world');
+              activeRegion = 'world';
+              if (!reducedMotion) autoRotateEnabled = true;
+            }
+          } else {
+            svg.transition().duration(380).ease(d3.easeCubicOut).call(zoom.scaleBy, 1 / 1.35);
+            if (currentZoomK / 1.35 <= 1.15) {
+              setActiveRegionButton('world');
+              activeRegion = 'world';
+            }
+          }
         });
       }
       if (btnReset) {
         btnReset.addEventListener('click', function () {
-          applyRegionPreset('world');
+          applyRegionPreset('world', false);
         });
       }
 
@@ -603,12 +947,13 @@
           if (!country) return;
           scrollMapIntoViewIfNeeded();
           if (code === 'CN') {
-            applyRegionPreset('china');
+            applyRegionPreset('china', false);
           } else if (code === 'US') {
-            applyRegionPreset('usa');
-          } else if (country.focus_center && country.focus_scale) {
-            focusCoords(country.focus_center, country.focus_scale);
+            applyRegionPreset('usa', false);
+          } else {
+            focusCountry(country);
             setActiveRegionButton('');
+            activeRegion = '';
           }
         });
         card.addEventListener('keydown', function (event) {
@@ -632,10 +977,14 @@
           }
           if (!Array.isArray(coords) || coords.length !== 2) return;
           scrollMapIntoViewIfNeeded();
-          focusCoords(coords, 4.2);
+          focusCityCoords(coords);
           setActiveRegionButton('');
+          activeRegion = '';
         });
       });
+
+      // Initialize in 3D Globe mode centered on the Pacific Rim
+      setViewMode('globe', true);
 
       // Prevent blog links from bubbling up to card click handler
       document.querySelectorAll('.travel-city-chip.has-post').forEach(function (link) {

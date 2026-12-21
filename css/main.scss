@@ -1463,7 +1463,38 @@ code {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
+}
+
+.travel-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+
+.travel-mode-btn {
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.travel-mode-btn:hover {
+  color: var(--text);
+}
+
+.travel-mode-btn.is-active {
+  color: #0b0f19;
+  background: var(--text);
 }
 
 .travel-legend {
@@ -1556,8 +1587,31 @@ code {
   touch-action: pan-y;
 }
 
+#travel-map-svg.is-mode-globe {
+  touch-action: none;
+}
+
 #travel-map-svg.is-zoomed {
   touch-action: none;
+}
+
+.globe-atmo-halo {
+  fill: url(#globe-atmo-grad);
+  pointer-events: none;
+}
+
+#travel-map-svg.is-mode-flat .globe-atmo-halo {
+  display: none;
+}
+
+#travel-map-svg.is-mode-flat .is-antarctica {
+  display: none;
+}
+
+#travel-map-svg.is-mode-globe .map-sphere {
+  fill: url(#globe-ocean-grad);
+  stroke: rgba(56, 189, 248, 0.34);
+  stroke-width: 1.1;
 }
 
 #travel-map-svg:active {
