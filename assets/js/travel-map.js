@@ -115,6 +115,17 @@
     });
   }
 
+  var isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  var lastTouchTs = 0;
+
+  function isRecentTouch() {
+    return performance.now() - lastTouchTs < 700;
+  }
+
+  function isMobileViewport() {
+    return window.innerWidth <= 600;
+  }
+
   function escapeHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -127,7 +138,27 @@
   function hideTooltip() {
     if (!tooltipEl) return;
     tooltipEl.hidden = true;
+    tooltipEl.classList.remove('is-touch-pinned');
+    tooltipEl.style.left = '';
+    tooltipEl.style.top = '';
     tooltipEl.innerHTML = '';
+  }
+
+  function showPinnedTooltip(html) {
+    if (!tooltipEl) return;
+    tooltipEl.innerHTML =
+      '<button type="button" class="tt-close" aria-label="Close">×</button>' + html;
+    tooltipEl.classList.add('is-touch-pinned');
+    tooltipEl.style.left = '';
+    tooltipEl.style.top = '';
+    tooltipEl.hidden = false;
+    var closeBtn = tooltipEl.querySelector('.tt-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        hideTooltip();
+      });
+    }
   }
 
   function positionTooltip(clientX, clientY) {
@@ -157,12 +188,18 @@
     tooltipEl.style.top = top + 'px';
   }
 
-  function showCountryTooltip(country, fallbackName, clientX, clientY) {
+  function showCountryTooltip(country, fallbackName, clientX, clientY, pinned) {
     if (!tooltipEl) return;
     if (!country) {
-      tooltipEl.innerHTML = '<div class="tt-muted">' + escapeHtml(fallbackName || 'Unknown') + '</div>';
-      tooltipEl.hidden = false;
-      positionTooltip(clientX, clientY);
+      var fallbackHtml = '<div class="tt-muted">' + escapeHtml(fallbackName || 'Unknown') + '</div>';
+      if (pinned) {
+        showPinnedTooltip(fallbackHtml);
+      } else {
+        tooltipEl.classList.remove('is-touch-pinned');
+        tooltipEl.innerHTML = fallbackHtml;
+        tooltipEl.hidden = false;
+        positionTooltip(clientX, clientY);
+      }
       return;
     }
     var statusLabel = country.status === 'lived' ? 'Lived' : 'Visited';
@@ -182,16 +219,21 @@
     if (country.cities && country.cities.length) {
       var names = country.cities.map(function (c) { return c.name; }).join(' · ');
       html += '<div class="tt-cities">' + escapeHtml(names) + '</div>';
-      html += '<div class="tt-action">Click to zoom into cities →</div>';
-    } else {
+      if (!pinned) html += '<div class="tt-action">Click to zoom into cities →</div>';
+    } else if (!pinned) {
       html += '<div class="tt-action">Click to focus →</div>';
     }
-    tooltipEl.innerHTML = html;
-    tooltipEl.hidden = false;
-    positionTooltip(clientX, clientY);
+    if (pinned) {
+      showPinnedTooltip(html);
+    } else {
+      tooltipEl.classList.remove('is-touch-pinned');
+      tooltipEl.innerHTML = html;
+      tooltipEl.hidden = false;
+      positionTooltip(clientX, clientY);
+    }
   }
 
-  function showCityTooltip(city, clientX, clientY) {
+  function showCityTooltip(city, clientX, clientY, pinned) {
     if (!tooltipEl) return;
     var statusClass = city.country.status === 'lived' ? 'is-lived' : 'is-visited';
     var html =
@@ -206,13 +248,22 @@
       (city.note ? '<span class="tt-note">' + escapeHtml(city.note) + '</span>' : '') +
       '</div>';
     if (city.post) {
-      html += '<div class="tt-action">Read “' + escapeHtml(city.post.title) + '” →</div>';
-    } else {
+      if (pinned) {
+        html += '<a class="tt-link-btn" href="' + escapeHtml(city.post.url) + '">Read “' + escapeHtml(city.post.title) + '” ↗</a>';
+      } else {
+        html += '<div class="tt-action">Read “' + escapeHtml(city.post.title) + '” →</div>';
+      }
+    } else if (!pinned) {
       html += '<div class="tt-action">Click to focus city →</div>';
     }
-    tooltipEl.innerHTML = html;
-    tooltipEl.hidden = false;
-    positionTooltip(clientX, clientY);
+    if (pinned) {
+      showPinnedTooltip(html);
+    } else {
+      tooltipEl.classList.remove('is-touch-pinned');
+      tooltipEl.innerHTML = html;
+      tooltipEl.hidden = false;
+      positionTooltip(clientX, clientY);
+    }
   }
 
   function setHoveredCountry(code, on) {
@@ -238,12 +289,18 @@
     });
   }
 
-  function showProvinceTooltip(props, visited, clientX, clientY) {
+  function showProvinceTooltip(props, visited, clientX, clientY, pinned) {
     if (!tooltipEl) return;
     if (!visited) {
-      tooltipEl.innerHTML = '<div class="tt-muted">' + escapeHtml(props.name + ' · ' + props.zh) + '</div>';
-      tooltipEl.hidden = false;
-      positionTooltip(clientX, clientY);
+      var mutedHtml = '<div class="tt-muted">' + escapeHtml(props.name + ' · ' + props.zh) + '</div>';
+      if (pinned) {
+        showPinnedTooltip(mutedHtml);
+      } else {
+        tooltipEl.classList.remove('is-touch-pinned');
+        tooltipEl.innerHTML = mutedHtml;
+        tooltipEl.hidden = false;
+        positionTooltip(clientX, clientY);
+      }
       return;
     }
     var china = countryByCode.get('CN');
@@ -252,7 +309,7 @@
     var yearHtml = provData && provData.year != null && provData.year !== ''
       ? '<span class="tt-year">' + escapeHtml(provData.year) + '</span>'
       : '';
-    tooltipEl.innerHTML =
+    var html =
       '<div class="tt-header">' +
       '<span class="tt-dot is-lived"></span>' +
       '<strong>' + escapeHtml(props.name) + '</strong>' +
@@ -263,8 +320,14 @@
       yearHtml +
       '<span>' + escapeHtml(flag + ' China') + '</span>' +
       '</div>';
-    tooltipEl.hidden = false;
-    positionTooltip(clientX, clientY);
+    if (pinned) {
+      showPinnedTooltip(html);
+    } else {
+      tooltipEl.classList.remove('is-touch-pinned');
+      tooltipEl.innerHTML = html;
+      tooltipEl.hidden = false;
+      positionTooltip(clientX, clientY);
+    }
   }
 
   function labelOffset(dir) {
@@ -318,6 +381,12 @@
         usa: { center: [-97, 39], zoom: 2.7 },
         americas: { center: [-88, 15], zoom: 2.05 }
       };
+      var MOBILE_GLOBE_PRESETS = {
+        world: { center: PACIFIC_CENTER, zoom: 1.0 },
+        china: { center: [108, 34.5], zoom: 1.95 },
+        usa: { center: [-96, 39], zoom: 1.92 },
+        americas: { center: [-88, 15], zoom: 1.6 }
+      };
 
       var globeProjection = d3.geoOrthographic()
         .translate([WIDTH / 2, HEIGHT / 2])
@@ -340,6 +409,9 @@
       var autoRotateEnabled = !reducedMotion;
       var hoverPaused = false;
       var isDragging = false;
+      var isPinching = false;
+      var pinchStartDist = null;
+      var pinchStartScale = BASE_GLOBE_SCALE;
       var isAnimatingGlobe = false;
       var globeAnimRaf = null;
       var currentZoomK = 1;
@@ -385,10 +457,19 @@
         .attr('cy', HEIGHT / 2)
         .attr('r', BASE_GLOBE_SCALE + 26);
 
+      var lastDragEndTs = 0;
+      function wasJustDragging() {
+        return performance.now() - lastDragEndTs < 250;
+      }
+
       // Sphere backdrop first so graticule lines remain crisp on top
       var spherePath = viewport.append('path')
         .datum({ type: 'Sphere' })
-        .attr('class', 'map-sphere');
+        .attr('class', 'map-sphere')
+        .on('click', function () {
+          if (wasJustDragging()) return;
+          hideTooltip();
+        });
 
       // Subtle latitude/longitude grid
       var graticulePath = viewport.append('path')
@@ -414,16 +495,19 @@
           return country ? country.code : null;
         })
         .on('mouseenter', function (event, d) {
+          if (isRecentTouch()) return;
           hoverPaused = true;
           var id = String(d.id).padStart(3, '0');
           var country = numericToCountry.get(id);
           if (country) setHoveredCountry(country.code, true);
-          showCountryTooltip(country, d.properties && d.properties.name, event.clientX, event.clientY);
+          showCountryTooltip(country, d.properties && d.properties.name, event.clientX, event.clientY, false);
         })
         .on('mousemove', function (event) {
+          if (isRecentTouch()) return;
           positionTooltip(event.clientX, event.clientY);
         })
         .on('mouseleave', function (event, d) {
+          if (isRecentTouch()) return;
           hoverPaused = false;
           var id = String(d.id).padStart(3, '0');
           var country = numericToCountry.get(id);
@@ -431,15 +515,22 @@
           hideTooltip();
         })
         .on('click', function (event, d) {
+          if (wasJustDragging()) return;
           var id = String(d.id).padStart(3, '0');
           var country = numericToCountry.get(id);
-          if (!country) return;
+          if (!country) {
+            hideTooltip();
+            return;
+          }
+          if (isRecentTouch()) {
+            showCountryTooltip(country, d.properties && d.properties.name, 0, 0, true);
+          }
           if (country.code === 'CN') {
-            applyRegionPreset('china');
+            applyRegionPreset('china', false, isRecentTouch());
             return;
           }
           if (country.code === 'US') {
-            applyRegionPreset('usa');
+            applyRegionPreset('usa', false, isRecentTouch());
             return;
           }
           if (country.focus_center && country.focus_scale) {
@@ -466,28 +557,38 @@
             return String(d.properties && d.properties.adcode || '');
           })
           .on('mouseenter', function (event, d) {
+            if (isRecentTouch()) return;
             hoverPaused = true;
             var props = d.properties || {};
             var adcode = String(props.adcode || '');
             var isVisited = visitedProvinces.has(adcode);
             setHoveredProvince(adcode, true);
             setHoveredCountry('CN', true);
-            showProvinceTooltip(props, isVisited, event.clientX, event.clientY);
+            showProvinceTooltip(props, isVisited, event.clientX, event.clientY, false);
           })
           .on('mousemove', function (event) {
+            if (isRecentTouch()) return;
             positionTooltip(event.clientX, event.clientY);
           })
           .on('mouseleave', function (event, d) {
+            if (isRecentTouch()) return;
             hoverPaused = false;
             var adcode = String(d.properties && d.properties.adcode || '');
             setHoveredProvince(adcode, false);
             setHoveredCountry('CN', false);
             hideTooltip();
           })
-          .on('click', function () {
+          .on('click', function (event, d) {
+            if (wasJustDragging()) return;
+            var props = d.properties || {};
+            var adcode = String(props.adcode || '');
+            var isVisited = visitedProvinces.has(adcode);
             var z = viewMode === 'globe' ? globeScale / BASE_GLOBE_SCALE : currentZoomK;
+            if (isRecentTouch()) {
+              showProvinceTooltip(props, isVisited, 0, 0, true);
+            }
             if (z < 2.2) {
-              applyRegionPreset('china');
+              applyRegionPreset('china', false, isRecentTouch());
             }
           });
       }
@@ -506,10 +607,10 @@
         .attr('data-country', function (c) { return c.country.code; })
         .attr('data-city', function (c) { return c.name; });
 
-      // Invisible generous hit target for easy hover/click
+      // Invisible generous hit target for easy hover/tap
       cityGroups.append('circle')
         .attr('class', 'city-hit')
-        .attr('r', 10);
+        .attr('r', isCoarsePointer ? 15 : 10);
 
       cityGroups.append('circle')
         .attr('class', 'city-halo')
@@ -528,17 +629,20 @@
 
       cityGroups
         .on('mouseenter', function (event, c) {
+          if (isRecentTouch()) return;
           event.stopPropagation();
           hoverPaused = true;
           d3.select(this).classed('is-hovered', true).raise();
           setHoveredCountry(c.country.code, true);
-          showCityTooltip(c, event.clientX, event.clientY);
+          showCityTooltip(c, event.clientX, event.clientY, false);
         })
         .on('mousemove', function (event) {
+          if (isRecentTouch()) return;
           event.stopPropagation();
           positionTooltip(event.clientX, event.clientY);
         })
         .on('mouseleave', function (event, c) {
+          if (isRecentTouch()) return;
           event.stopPropagation();
           hoverPaused = false;
           d3.select(this).classed('is-hovered', false);
@@ -547,6 +651,17 @@
         })
         .on('click', function (event, c) {
           event.stopPropagation();
+          if (wasJustDragging()) return;
+          if (isRecentTouch()) {
+            showCityTooltip(c, 0, 0, true);
+            var z = viewMode === 'globe' ? globeScale / BASE_GLOBE_SCALE : currentZoomK;
+            if (z < 2.2) {
+              focusCityCoords(c.coords);
+              setActiveRegionButton('');
+              activeRegion = '';
+            }
+            return;
+          }
           if (c.post && c.post.url) {
             window.location.href = c.post.url;
           } else {
@@ -661,7 +776,7 @@
             var alpha = 1 - Math.exp(-dt * 0.015);
             globeScale = Math.abs(diff) < 0.2 ? globeTargetScale : globeScale + diff * alpha;
             renderGlobe();
-          } else if (autoRotateEnabled && !hoverPaused && !isDragging) {
+          } else if (autoRotateEnabled && !hoverPaused && !isDragging && !isPinching) {
             globeRotate[0] = ((globeRotate[0] + dt * 0.0055) + 180) % 360 - 180;
             renderGlobe();
           }
@@ -711,19 +826,33 @@
           viewport.classed('show-china-provinces', hasChinaProvinces && t.k >= LABEL_ZOOM_THRESHOLD);
         });
 
-      // 3D Globe drag rotation (strictly disabled while in 2D Map mode)
+      // 3D Globe drag rotation with tap threshold (strictly disabled in 2D Map / 2-finger pinch)
+      var dragStartX = 0;
+      var dragStartY = 0;
+      var dragMoved = false;
       var drag = d3.drag()
         .filter(function (event) {
-          return viewMode === 'globe' && !event.button;
+          if (viewMode !== 'globe' || isPinching) return false;
+          if (event.touches && event.touches.length > 1) return false;
+          return !event.button;
         })
-        .on('start', function () {
-          isDragging = true;
-          autoRotateEnabled = false;
-          cancelGlobeAnimation();
+        .on('start', function (event) {
+          dragStartX = event.x;
+          dragStartY = event.y;
+          dragMoved = false;
         })
         .on('drag', function (event) {
-          if (viewMode !== 'globe') return;
-          var sensitivity = 75 / globeScale;
+          if (viewMode !== 'globe' || isPinching) return;
+          if (!dragMoved) {
+            var movedDist = Math.hypot(event.x - dragStartX, event.y - dragStartY);
+            if (movedDist < 3) return;
+            dragMoved = true;
+            isDragging = true;
+            autoRotateEnabled = false;
+            cancelGlobeAnimation();
+            hideTooltip();
+          }
+          var sensitivity = (isMobileViewport() ? 58 : 75) / globeScale;
           globeRotate[0] = ((globeRotate[0] + event.dx * sensitivity) + 180) % 360 - 180;
           globeRotate[1] = Math.max(-65, Math.min(65, globeRotate[1] - event.dy * sensitivity));
           setActiveRegionButton('');
@@ -731,16 +860,83 @@
           renderGlobe();
         })
         .on('end', function () {
+          if (dragMoved) {
+            lastDragEndTs = performance.now();
+          }
           isDragging = false;
+          dragMoved = false;
         });
 
       svg.call(zoom);
       svg.call(drag);
       svg.on('dblclick.zoom', null);
       svg.on('mouseleave', function () {
+        if (isRecentTouch()) return;
         hoverPaused = false;
         hideTooltip();
       });
+
+      // Responsive mobile viewBox for full-size 3D Globe
+      function updateSvgViewBox() {
+        if (viewMode === 'globe' && isMobileViewport()) {
+          svg.attr('viewBox', '210 0 540 500');
+          stage.classList.add('is-mobile-globe');
+        } else {
+          svg.attr('viewBox', '0 0 960 500');
+          stage.classList.remove('is-mobile-globe');
+        }
+      }
+      window.addEventListener('resize', updateSvgViewBox);
+
+      // Native 2-finger pinch-to-zoom on 3D Globe + touch tracking
+      var svgNode = svg.node();
+      function touchDistance(t1, t2) {
+        return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      }
+      svgNode.addEventListener('touchstart', function (event) {
+        lastTouchTs = performance.now();
+        hoverPaused = false;
+        if (viewMode === 'globe' && event.touches && event.touches.length === 2) {
+          event.preventDefault();
+          isPinching = true;
+          isDragging = false;
+          autoRotateEnabled = false;
+          cancelGlobeAnimation();
+          hideTooltip();
+          pinchStartDist = touchDistance(event.touches[0], event.touches[1]);
+          pinchStartScale = globeTargetScale;
+        }
+      }, { passive: false, capture: true });
+
+      svgNode.addEventListener('touchmove', function (event) {
+        if (viewMode !== 'globe' || !event.touches || event.touches.length !== 2 || !pinchStartDist) return;
+        event.preventDefault();
+        var dist = touchDistance(event.touches[0], event.touches[1]);
+        var ratio = dist / pinchStartDist;
+        globeTargetScale = Math.max(
+          BASE_GLOBE_SCALE,
+          Math.min(BASE_GLOBE_SCALE * 5.5, pinchStartScale * ratio)
+        );
+        if (globeTargetScale > BASE_GLOBE_SCALE * 1.15) {
+          setActiveRegionButton('');
+          activeRegion = '';
+        } else if (globeTargetScale <= BASE_GLOBE_SCALE * 1.03) {
+          setActiveRegionButton('world');
+          activeRegion = 'world';
+        }
+      }, { passive: false });
+
+      function endPinch(event) {
+        lastTouchTs = performance.now();
+        if (!event.touches || event.touches.length < 2) {
+          pinchStartDist = null;
+        }
+        if (!event.touches || event.touches.length === 0) {
+          isPinching = false;
+        }
+      }
+      svgNode.addEventListener('touchend', endPinch, { passive: true });
+      svgNode.addEventListener('touchcancel', endPinch, { passive: true });
 
       // Proportional, damped Mac trackpad pinch & Cmd/Ctrl+scroll zoom in 3D Globe mode
       svg.node().addEventListener('wheel', function (event) {
@@ -795,11 +991,14 @@
         }
       }
 
-      function applyRegionPreset(region, instant) {
+      function applyRegionPreset(region, instant, keepTooltip) {
         activeRegion = region;
         setActiveRegionButton(region);
+        hoverPaused = false;
+        if (!keepTooltip) hideTooltip();
         if (viewMode === 'globe') {
-          var gp = GLOBE_PRESETS[region] || GLOBE_PRESETS.world;
+          var presetMap = isMobileViewport() ? MOBILE_GLOBE_PRESETS : GLOBE_PRESETS;
+          var gp = presetMap[region] || presetMap.world;
           if (instant) {
             cancelGlobeAnimation();
             globeRotate = [-gp.center[0], -gp.center[1], 0];
@@ -834,8 +1033,11 @@
         viewMode = mode === 'flat' ? 'flat' : 'globe';
         cancelGlobeAnimation();
         svg.interrupt();
+        hoverPaused = false;
+        hideTooltip();
         svg.classed('is-mode-globe', viewMode === 'globe');
         svg.classed('is-mode-flat', viewMode === 'flat');
+        updateSvgViewBox();
         modeButtons.forEach(function (btn) {
           var active = btn.getAttribute('data-mode') === viewMode;
           btn.classList.toggle('is-active', active);
