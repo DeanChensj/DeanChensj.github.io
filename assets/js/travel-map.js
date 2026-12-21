@@ -598,7 +598,7 @@
           setHoveredCountry(code, false);
         });
         card.addEventListener('click', function (event) {
-          if (event.target.closest('a, button, summary, details')) return;
+          if (event.target.closest('a, button, summary, .travel-provinces-drawer')) return;
           var country = countryByCode.get(code);
           if (!country) return;
           scrollMapIntoViewIfNeeded();

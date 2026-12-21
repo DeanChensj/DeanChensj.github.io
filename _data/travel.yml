@@ -19,6 +19,7 @@ countries:
       - { adcode: "140000", name: Shanxi, zh: 山西, year: 2026 }
       - { adcode: "310000", name: Shanghai, zh: 上海 }
       - { adcode: "320000", name: Jiangsu, zh: 江苏 }
+      - { adcode: "330000", name: Zhejiang, zh: 浙江 }
       - { adcode: "340000", name: Anhui, zh: 安徽 }
       - { adcode: "350000", name: Fujian, zh: 福建 }
       - { adcode: "360000", name: Jiangxi, zh: 江西 }
@@ -75,6 +76,10 @@ countries:
         zh: 西雅图
         coords: [-122.3321, 47.6062]
         label_dir: right
+      - name: Portland
+        zh: 波特兰
+        coords: [-122.6765, 45.5152]
+        label_dir: left
       - name: SF Bay Area
         zh: 旧金山湾区
         coords: [-122.2712, 37.65]
@@ -120,6 +125,15 @@ countries:
     status: visited
     focus_center: [138, 36]
     focus_scale: 4.5
+    cities:
+      - name: Tokyo
+        zh: 东京
+        coords: [139.6917, 35.6895]
+        label_dir: right
+      - name: Osaka
+        zh: 大阪
+        coords: [135.5023, 34.6937]
+        label_dir: bottom
 
   - code: KR
     numeric: ["410"]
@@ -131,6 +145,15 @@ countries:
     status: visited
     focus_center: [128, 36]
     focus_scale: 5.5
+    cities:
+      - name: Seoul
+        zh: 首尔
+        coords: [126.9780, 37.5665]
+        label_dir: top
+      - name: Jeju
+        zh: 济州岛
+        coords: [126.5312, 33.4996]
+        label_dir: right
 
   - code: TH
     numeric: ["764"]
